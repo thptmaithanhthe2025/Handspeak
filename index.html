@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <title>Handspeak</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root{ --bg:#0f1115; --panel:#151923; --ink:#e6e9ef; --muted:#9aa5b1; --acc:#36d399; --ring:#2c3342; --danger:#ff6b6b }
+    *{box-sizing:border-box}
+    html, body { margin:0; background:var(--bg); color:var(--ink); font-family:system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif }
+    a{color:var(--acc); text-decoration:none}
+    main { display:flex; flex-direction:column; gap:18px; padding:18px; max-width:1200px; margin:0 auto }
+    header{display:flex; flex-direction:column; align-items:center; gap:10px; padding-top:6px}
+    .brand{font-size:46px; font-style:italic; font-weight:900; letter-spacing:.5px; line-height:1.1; margin:4px 0 2px 0; text-align:center;
+      font-family:Georgia, 'Times New Roman', Times, serif; text-shadow:0 2px 12px rgba(0,0,0,.25)}
+    .topbar{display:flex; gap:8px; align-items:center; justify-content:center; flex-wrap:wrap}
+    select, .selectlike{background:#1d2330;border:1px solid var(--ring);color:var(--ink);padding:8px 12px;border-radius:8px;cursor:pointer}
+    nav{display:flex; flex-wrap:wrap; gap:10px; justify-content:center}
+    nav button{background:#1d2330;border:1px solid var(--ring);color:var(--ink);padding:10px 14px;border-radius:10px;cursor:pointer;font-weight:600}
+    nav button.active{border-color:var(--acc); box-shadow:0 0 0 1px var(--acc) inset}
+    section.panel{background:var(--panel); border:1px solid var(--ring); border-radius:12px; padding:16px}
+    h2{margin:0 0 6px 0; font-size:22px}
+    .hint{color:var(--muted); font-size:14px}
+    /* Stage (Practice) */
+    #stage { position:relative; width:min(96vw,960px); aspect-ratio:16/9; background:#000; border-radius:12px; overflow:hidden; box-shadow:0 0 0 1px var(--ring) inset; margin:10px 0 }
+    #stage video, #stage canvas { position:absolute; inset:0; width:100%; height:100% }
+    #banner { position:absolute; left:12px; top:12px; padding:8px 12px; background:rgba(0,0,0,.6); border-radius:10px; font-weight:700; backdrop-filter: blur(6px) }
+    #caption { margin-top:8px; padding:8px 12px; border-radius:10px; border:1px solid var(--ring); background:#0a121c; font-size:18px; font-weight:700 }
+    #controls { display:flex; flex-wrap:wrap; align-items:center; gap:12px }
+    #controls .group{display:flex; align-items:center; gap:8px}
+    #vol-val{ color:var(--muted); min-width:46px; text-align:right }
+    input[type=range]{ width:180px }
+    button, label { background:#1d2330; border:1px solid var(--ring); color:var(--ink); padding:8px 12px; border-radius:8px; cursor:pointer }
+    button:hover{ border-color:#3b4358 }
+    .primary{ background:var(--acc); color:#0b1712; border-color:#2b8d6b }
+    .danger{ background:var(--danger); color:#1a0d0d; border-color:#c94141 }
+    .switch{position:relative;display:inline-block;width:44px;height:24px}
+    .switch input{opacity:0;width:0;height:0}
+    .slider{position:absolute;cursor:pointer;top:0;left:0;right:0;bottom:0;background:#394050;transition:.2s;border-radius:999px}
+    .slider:before{position:absolute;content:"";height:18px;width:18px;left:3px;top:3px;background:white;transition:.2s;border-radius:50%}
+    .switch input:checked + .slider{background:var(--acc)}
+    .switch input:checked + .slider:before{transform:translateX(20px)}
+    /* Learn cards */
+    .grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:12px}
+    .grid-keys{display:grid; grid-template-columns:repeat(auto-fit,minmax(48px,1fr)); gap:6px}
+    .key{background:#141b2a;border:1px solid #2b3550;color:#e6e9ef;padding:10px;border-radius:10px;font-size:16px;cursor:pointer;text-align:center}
+    .two-col{display:grid; grid-template-columns:1fr 1fr; gap:16px}
+    @media (max-width:900px){ .two-col{grid-template-columns:1fr} }
+    img.round{border-radius:10px; border:1px solid var(--ring); width:100%; height:auto}
+    .log{background:#0a121c;border:1px solid #172234;border-radius:10px;padding:10px;height:160px;overflow:auto;font-family:ui-monospace, Menlo, Consolas, monospace;color:#bcd; white-space:pre-wrap; word-break:break-word}
+
+    /* Sign image block with white background, black lines */
+    .signboard{background:#fff; color:#000; border:1px solid #2a2f3b; border-radius:12px; padding:12px}
+    .signboard h3{margin:0 0 10px 0; text-align:center; color:#000}
+    .no-filter{filter:none; display:block; margin:auto; border-radius:10px}
+
+    /* Overlay guide */
+    .overlay{position:fixed; inset:0; background:rgba(0,0,0,.7); display:none; align-items:center; justify-content:center; z-index:99}
+    .overlay .card{background:#151d2b; border:1px solid #32405e; border-radius:14px; padding:18px; max-width:720px}
+    .overlay .actions{display:flex; gap:10px; justify-content:flex-end; margin-top:10px}
+
+    footer{margin:8px auto 24px; text-align:center; color:#a9b3bf}
+  </style>
+
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/face_mesh.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.min.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <h1 class="brand">Handspeak</h1>
+    <div class="topbar">
+      <label class="selectlike">
+        <span id="i18n-lang-label">Ngôn ngữ</span>:
+        <select id="lang">
+          <option value="vi" selected>Tiếng Việt</option>
+          <option value="en">English</option>
+        </select>
+      </label>
+      <label class="selectlike">
+        <span id="i18n-access-label">Trợ năng</span>:
+        <select id="access">
+          <option value="normal" selected>Bình thường</option>
+          <option value="high-contrast">Tương phản cao</option>
+          <option value="big-text">Chữ lớn</option>
+        </select>
+      </label>
+      <div class="selectlike">🔥 <span id="i18n-streak">Chuỗi luyện tập</span>: <b id="streak">0</b> ngày</div>
+    </div>
+    <nav>
+      <button data-tab="intro" class="active" id="t-intro">Giới thiệu</button>
+      <button data-tab="learn" id="t-learn">Học & Tra cứu</button>
+      <button data-tab="practice" id="t-practice">Thực hành</button>
+      <button data-tab="impact" id="t-impact">Ý nghĩa</button>
+    </nav>
+  </header>
+
+  <section class="panel" id="tab-intro">
+    <div class="two-col">
+      <div>
+        <h2 id="i18n-s1-title">1) Giới thiệu</h2>
+        <p id="i18n-s1-p1"><b>Handspeak</b> là một dự án cộng đồng nhằm hỗ trợ những người khiếm thính có thể giao tiếp với người bình thường
+        và giúp mọi người hiểu hơn về ngôn ngữ ký hiệu.</p>
+        <ul id="i18n-s1-list">
+          <li>Chuyển động, phát hiện cử chỉ theo thời gian thực.</li>
+          <li>Phân loại các cử chỉ: 👋 <b>XIN CHÀO</b>, ✋ <b>DỪNG LẠI</b>, 👍 <b>LÀM TỐT LẮM</b>, 👌 <b>OK</b>, ✌️ <b>TUYỆT VỜI</b>, 👉 <b>Ở KIA</b>,
+              và các <b>chữ cái</b> cùng <b>số</b> trong ngôn ngữ ký hiệu.</li>
+          <li>Hỗ trợ ngôn ngữ <b>Tiếng Việt</b> và <b>Tiếng Anh</b>.</li>
+        </ul>
+      </div>
+      <div class="signboard">
+        <h3 id="i18n-sign-title">Bảng ngôn ngữ ký hiệu</h3>
+        <img class="round no-filter" src="https://scontent.fvca1-1.fna.fbcdn.net/v/t39.30808-6/574114834_1902049910353589_3865006877574798160_n.jpg?_nc_cat=106&ccb=1-7&_nc_sid=127cfc&_nc_ohc=o544FS44IgkQ7kNvwEWjo8R&_nc_oc=AdnjZtUGhBjNCqTYYJh8k6C9hw8nmyctiBrEv2rXJsKNSJH1HlQuTzskkgwTRxy4jEE&_nc_zt=23&_nc_ht=scontent.fvca1-1.fna&_nc_gid=m86xCTYCNa9PGOp6SbAHKQ&oh=00_AffAiP3eYNIfwj4KEKhPcj7-n_cjPW4jdWzHZpED5hhPPg&oe=69090F22" alt="Bảng ngôn ngữ ký hiệu (ảnh bạn cung cấp)" />
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="tab-learn" hidden>
+    <h2 id="i18n-s2-title">2) Học & Tra cứu</h2>
+    <p id="i18n-s2-desc">Làm quen ký hiệu cơ bản: chữ cái A–Z và số 0–9 (bấm để nghe).</p>
+    <div class="grid-keys" id="alphaGrid"></div>
+  </section>
+
+  <section class="panel" id="tab-practice" hidden>
+    <h2 id="i18n-s3-title">3) Thực hành với camera</h2>
+
+    <div id="stage">
+      <video id="video" class="input_video" autoplay playsinline muted></video>
+      <canvas id="canvas" class="output_canvas"></canvas>
+      <div id="banner">Chưa bật camera</div>
+    </div>
+    <div id="caption" aria-live="polite">…</div>
+
+    <div id="controls">
+      <div class="group">
+        <button id="startCam" class="primary" title="Start">Bật camera</button>
+        <button id="stopCam" title="Stop">Tắt camera</button>
+        <button id="guideBtn">Hướng dẫn nhanh</button>
+      </div>
+
+      <div class="group">
+        <label class="switch"><input type="checkbox" id="toggle-audio" checked /><span class="slider"></span></label>
+        <span id="i18n-audio">Bật âm thanh</span>
+      </div>
+
+      <div class="group">
+        <button id="vol-dec" title="Giảm âm lượng">−</button>
+        <input type="range" id="vol" min="0" max="1" step="0.05" value="1">
+        <button id="vol-inc" title="Tăng âm lượng">+</button>
+        <span id="vol-val">100%</span>
+      </div>
+
+      <div class="group">
+        <button id="btn-test-voice">Test tiếng nói</button>
+        <button id="btn-reset">Reset chuyển động</button>
+        <button id="btn-download-log">Tải log CSV</button>
+      </div>
+
+      <div class="group">
+        <input id="guideSeq" class="selectlike" placeholder="Nhập chuỗi ký tự (ví dụ: HELLO)" style="min-width:240px">
+        <button id="startGuideSeq">Bắt đầu hướng dẫn</button>
+      </div>
+
+      <div class="group">
+        <button id="recStart">Ghi hình</button>
+        <button id="recStop" class="danger">Dừng & Tải video</button>
+      </div>
+    </div>
+
+    <div class="log" id="log"></div>
+  </section>
+
+  <section class="panel" id="tab-impact" hidden>
+    <h2 id="i18n-s4-title">4) Ý nghĩa & tác động</h2>
+    <ul id="i18n-s4-list">
+      <li><b>Thiết kế tiếp cận</b>: tương phản tốt, chữ lớn tùy chọn, phụ đề theo thời gian thực.</li>
+      <li><b>Giảm rào cản</b> giao tiếp: ký hiệu → lời nói (TTS) và văn bản màn hình.</li>
+      <li><b>Khả thi – chi phí thấp</b>: chạy thẳng trên trình duyệt, không cài đặt.</li>
+    </ul>
+  </section>
+</main>
+
+<footer>© Bản quyền thuộc về: <b>MHS</b> ®</footer>
+
+<div class="overlay" id="overlay">
+  <div class="card">
+    <h3 id="i18n-ov-title">Hướng dẫn nhanh</h3>
+    <ol id="i18n-ov-steps">
+      <li>Chạy trên HTTPS/localhost và Cho phép quyền Camera.</li>
+      <li>Đưa tay vào khung hình với nền tương phản tốt.</li>
+      <li>Giữ cử chỉ 0.5–1 giây để hệ thống nhận ổn định.</li>
+      <li>Nhấn “Test tiếng nói” để kiểm tra âm thanh.</li>
+    </ol>
+    <div class="actions">
+      <button id="ov-close">Đóng</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const I18N = {
+  vi:{
+    langLabel:"Ngôn ngữ", access:"Trợ năng", streak:"Chuỗi luyện tập",
+    tabs:{intro:"Giới thiệu", learn:"Học & Tra cứu", practice:"Thực hành", impact:"Ý nghĩa"},
+    s1:{title:"1) Giới thiệu", p1:"<b>Handspeak</b> là một dự án cộng đồng nhằm hỗ trợ những người khiếm thính có thể giao tiếp với người bình thường và giúp mọi người hiểu hơn về ngôn ngữ ký hiệu.",
+        signTitle:"Bảng ngôn ngữ ký hiệu",
+        list:`<li>Chuyển động, phát hiện cử chỉ theo thời gian thực.</li>
+              <li>Phân loại các cử chỉ: 👋 <b>XIN CHÀO</b>, ✋ <b>DỪNG LẠI</b>, 👍 <b>LÀM TỐT LẮM</b>, 👌 <b>OK</b>, ✌️ <b>TUYỆT VỜI</b>, 👉 <b>Ở KIA</b>, và các <b>chữ cái</b> cùng <b>số</b>.</li>
+              <li>Hỗ trợ ngôn ngữ <b>Tiếng Việt</b> và <b>Tiếng Anh</b>.</li>`},
+    s2:{title:"2) Học & Tra cứu", desc:"Làm quen ký hiệu cơ bản: chữ cái A–Z và số 0–9 (bấm để nghe)."},
+    s3:{title:"3) Thực hành với camera", audio:"Bật âm thanh"},
+    s4:{title:"4) Ý nghĩa & tác động",
+        list:`<li><b>Thiết kế tiếp cận</b>: tương phản tốt, chữ lớn tùy chọn, phụ đề theo thời gian thực.</li>
+               <li><b>Giảm rào cản</b> giao tiếp: ký hiệu → lời nói (TTS) và văn bản màn hình.</li>
+               <li><b>Khả thi – chi phí thấp</b>: chạy thẳng trên trình duyệt, không cài đặt.</li>`},
+    overlay:{title:"Hướng dẫn nhanh",
+      steps:`<li>Chạy trên HTTPS/localhost và Cho phép quyền Camera.</li>
+             <li>Đưa tay vào khung hình với nền tương phản tốt.</li>
+             <li>Giữ cử chỉ 0.5–1 giây để hệ thống nhận ổn định.</li>
+             <li>Nhấn “Test tiếng nói” để kiểm tra âm thanh.</li>`},
+    speakWelcome:"Chào mừng đến với Handspeak — phần mềm hỗ trợ ngôn ngữ ký hiệu."
+  },
+  en:{
+    langLabel:"Language", access:"Accessibility", streak:"Streak",
+    tabs:{intro:"Overview", learn:"Learn & Lookup", practice:"Practice", impact:"Impact"},
+    s1:{title:"1) Overview", p1:"<b>Handspeak</b> is a community project to help deaf/hard-of-hearing people communicate with hearing people, and to help everyone learn sign language.",
+        signTitle:"Sign Language Chart",
+        list:`<li>Real‑time motion & gesture detection.</li>
+              <li>Six gestures: 👋 <b>HELLO</b>, ✋ <b>STOP</b>, 👍 <b>GREAT JOB</b>, 👌 <b>OK</b>, ✌️ <b>GREAT</b>, 👉 <b>THERE</b>, plus <b>letters</b> and <b>numbers</b>.</li>
+              <li>Supports <b>Vietnamese</b> and <b>English</b> voices.</li>`},
+    s2:{title:"2) Learn & Lookup", desc:"Get familiar with A–Z and 0–9 (tap to hear)."},
+    s3:{title:"3) Practice with Camera", audio:"Enable audio"},
+    s4:{title:"4) Impact & Benefits",
+        list:`<li><b>Accessible design</b>: good contrast, optional large text, real‑time captions.</li>
+               <li><b>Bridges communication</b>: sign → speech (TTS) and on‑screen text.</li>
+               <li><b>Low cost & practical</b>: runs in the browser.</li>`},
+    overlay:{title:"Quick guide",
+      steps:`<li>Use HTTPS/localhost and allow Camera permission.</li>
+             <li>Keep your hand in frame with good contrast.</li>
+             <li>Hold a gesture for 0.5–1s for stable detection.</li>
+             <li>Use “Test voice” to check audio.</li>`},
+    speakWelcome:"Welcome to Handspeak — a sign‑language assistive app."
+  }
+};
+</script>
+
+<script>
+  const tabs = {intro:'tab-intro', learn:'tab-learn', practice:'tab-practice', impact:'tab-impact'};
+  document.querySelectorAll('nav button').forEach(btn=>{
+    btn.onclick = ()=>{
+      document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active', b===btn));
+      const key = btn.dataset.tab;
+      for(const k in tabs){ document.getElementById(tabs[k]).hidden = (k!==key); }
+    };
+  });
+
+  // i18n
+  const langSel = document.getElementById('lang');
+  function applyI18N(){
+    const L = I18N[langSel.value]||I18N.vi;
+    document.getElementById('i18n-lang-label').textContent = L.langLabel;
+    document.getElementById('i18n-access-label').textContent = L.access;
+    document.getElementById('i18n-streak').textContent = L.streak;
+    document.getElementById('t-intro').textContent = L.tabs.intro;
+    document.getElementById('t-learn').textContent = L.tabs.learn;
+    document.getElementById('t-practice').textContent = L.tabs.practice;
+    document.getElementById('t-impact').textContent = L.tabs.impact;
+    document.getElementById('i18n-s1-title').innerHTML = L.s1.title;
+    document.getElementById('i18n-s1-p1').innerHTML = L.s1.p1;
+    document.getElementById('i18n-sign-title').textContent = L.s1.signTitle;
+    document.getElementById('i18n-s1-list').innerHTML = L.s1.list;
+    document.getElementById('i18n-s2-title').innerHTML = L.s2.title;
+    document.getElementById('i18n-s2-desc').innerHTML = L.s2.desc;
+    document.getElementById('i18n-s3-title').innerHTML = L.s3.title;
+    document.getElementById('i18n-audio').textContent = L.s3.audio;
+    document.getElementById('i18n-s4-title').innerHTML = L.s4.title;
+    document.getElementById('i18n-s4-list').innerHTML = L.s4.list;
+    document.getElementById('i18n-ov-title').textContent = L.overlay.title;
+    document.getElementById('i18n-ov-steps').innerHTML = L.overlay.steps;
+  }
+  langSel.addEventListener('change', applyI18N);
+
+  // Accessibility
+  document.getElementById('access').addEventListener('change', e=>{
+    const v=e.target.value;
+    document.body.style.filter = ''; document.body.style.fontSize='';
+    if (v==='high-contrast'){ document.body.style.filter='contrast(1.2) brightness(1.05)'; }
+    if (v==='big-text'){ document.body.style.fontSize='115%'; }
+  });
+
+  // A–Z & 0–9 grid
+  (function(){
+    const grid=document.getElementById('alphaGrid');
+    const items=[...Array(26)].map((_,i)=>String.fromCharCode(65+i)).concat([...Array(10)].map((_,i)=>String(i)));
+    items.forEach(ch=>{
+      const btn=document.createElement('button'); btn.className='key'; btn.textContent=ch;
+      btn.onclick=()=> speak(ch);
+      grid.appendChild(btn);
+    });
+  })();
+
+  function speak(text){
+    try{ const u=new SpeechSynthesisUtterance(text); u.lang=(langSel.value==='en'?'en-US':'vi-VN'); speechSynthesis.cancel(); speechSynthesis.speak(u);}catch{}
+  }
+
+  // Practice
+  const videoEl=document.getElementById('video');
+  const canvasEl=document.getElementById('canvas');
+  const ctx=canvasEl.getContext('2d');
+  const bannerEl=document.getElementById('banner');
+  const captionEl=document.getElementById('caption');
+  function banner(t){ bannerEl.textContent=t; }
+
+  const logEl=document.getElementById('log');
+  function logLine(s){ logEl.textContent = `${new Date().toLocaleTimeString()} — ${s}\n` + logEl.textContent; }
+
+  // Volume
+  let currentVolume=1.0;
+  const vol=document.getElementById('vol'), volVal=document.getElementById('vol-val'), toggleAudio=document.getElementById('toggle-audio');
+  function setVol(v){ currentVolume=Math.max(0,Math.min(1,parseFloat(v)||1)); vol.value=currentVolume; volVal.textContent=Math.round(currentVolume*100)+'%'; }
+  vol.addEventListener('input', e=> setVol(e.target.value));
+  document.getElementById('vol-dec').onclick=()=> setVol(currentVolume-0.1);
+  document.getElementById('vol-inc').onclick=()=> setVol(currentVolume+0.1);
+  document.getElementById('btn-test-voice').onclick=()=>{ if(toggleAudio.checked) speak(langSel.value==='en'?'This is a voice test.':'Đây là bản kiểm tra âm thanh.'); };
+
+  // Guide sequence
+  const guideSeqInput=document.getElementById('guideSeq');
+  document.getElementById('startGuideSeq').onclick=async()=>{
+    const seq=(guideSeqInput.value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+    if(!seq){ alert(langSel.value==='en'?'Please enter characters.':'Vui lòng nhập chuỗi ký tự.'); return; }
+    for(const ch of seq){
+      captionEl.textContent = (langSel.value==='en'?'Do this character: ':'Hãy thực hiện ký tự: ') + ch;
+      if (toggleAudio.checked) speak((langSel.value==='en'?'Character ':'Ký tự ')+ch);
+      await new Promise(r=>setTimeout(r,1200));
+    }
+    captionEl.textContent = (langSel.value==='en'?'Done!':'Hoàn tất!');
+  };
+
+  // Gestures
+  const PHRASE_MAP = {
+    WAVE: {vi:"Xin chào!", en:"Hello!"},
+    STOP: {vi:"Dừng lại!", en:"Stop!"},
+    THUMBS_UP: {vi:"Tốt lắm!", en:"Great job!"},
+    OK: {vi:"OK!", en:"OK!"},
+    VICTORY: {vi:"Tuyệt vời!", en:"Great!"},
+    POINT: {vi:"Ở kia!", en:"There!"}
+  };
+  let OK_RATIO_MAX=0.45, V_SEP_MIN=0.12;
+  let SMOOTHER_K=5, SMOOTHER_REQUIRED=3, COOLDOWN_SEC=1.5;
+  let lastPhrase=null, lastTime=0, smootherBuf=[];
+
+  function dist(a,b){ return Math.hypot(a.x-b.x, a.y-b.y) }
+  function palmRef(lm){ return dist(lm[0], lm[9]) + 1e-6 }
+  function fingersUp(lm, handed){
+    const [thumb_tip,thumb_ip]=[lm[4],lm[3]];
+    const [idx_tip,idx_pip]=[lm[8],lm[6]];
+    const [mid_tip,mid_pip]=[lm[12],lm[10]];
+    const [ring_tip,ring_pip]=[lm[16],lm[14]];
+    const [pky_tip,pky_pip]=[lm[20],lm[18]];
+    const idx_up = idx_tip.y < idx_pip.y;
+    const mid_up = mid_tip.y < mid_pip.y;
+    const ring_up = ring_tip.y < ring_pip.y;
+    const pky_up = pky_tip.y < pky_pip.y;
+    let thumb_up;
+    if (handed === "Right") thumb_up = thumb_tip.x < thumb_ip.x;
+    else if (handed === "Left") thumb_up = thumb_tip.x > thumb_ip.x;
+    else thumb_up = thumb_tip.y < lm[2].y;
+    return [thumb_up, idx_up, mid_up, ring_up, pky_up];
+  }
+  function isOK(lm){ return dist(lm[4], lm[8]) / palmRef(lm) < OK_RATIO_MAX }
+  function isVictory(up,lm){ return (up[1] && up[2] && !up[3] && !up[4]) && (dist(lm[8], lm[12]) / palmRef(lm) > V_SEP_MIN) }
+  function isOpenPalm(up){ return up.filter(Boolean).length >= 4 }
+  function isThumbsUp(up,lm){ return up[0] && (up.slice(1).filter(Boolean).length <= 1) && (lm[4].y < lm[0].y) }
+  function isPoint(up){ return up[1] && !up[0] && !up[2] && !up[3] && !up[4] }
+  function classify(lm, handed){
+    if (isOK(lm)) return "OK";
+    const up = fingersUp(lm, handed);
+    if (isOpenPalm(up)) return "STOP";
+    if (isThumbsUp(up,lm)) return "THUMBS_UP";
+    if (isVictory(up,lm)) return "VICTORY";
+    if (isPoint(up)) return "POINT";
+    return null;
+  }
+
+  const FACEMESH_TESSELATION = FaceMesh.FACEMESH_TESSELATION || [];
+  function drawFace(ctx, lm){
+    if (!lm) return;
+    if (FACEMESH_TESSELATION.length){
+      for (const [i,j] of FACEMESH_TESSELATION){
+        const a=lm[i], b=lm[j]; if(!a||!b) continue;
+        ctx.beginPath(); ctx.moveTo(a.x*canvasEl.width, a.y*canvasEl.height);
+        ctx.lineTo(b.x*canvasEl.width, b.y*canvasEl.height);
+        ctx.strokeStyle="rgba(0,255,255,.35)"; ctx.lineWidth=1; ctx.stroke();
+      }
+    }
+    for (const p of lm){
+      ctx.beginPath();
+      ctx.arc(p.x*canvasEl.width, p.y*canvasEl.height, 2, 0, Math.PI*2);
+      ctx.fillStyle="#fffb"; ctx.fill();
+    }
+  }
+
+  let stream=null, handsPipe=null, facePipe=null, camRunner=null, lastFaceLm=null;
+  async function startCamera(){
+    try{
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+        banner("Trình duyệt không hỗ trợ camera. Dùng Chrome/Edge/Firefox mới."); return;
+      }
+      if (!window.isSecureContext){ banner("Cần HTTPS hoặc localhost để cấp quyền camera."); return; }
+      banner("Xin quyền camera…");
+      stream = await navigator.mediaDevices.getUserMedia({ video:{ width:{ideal:960}, height:{ideal:540} }, audio:false });
+      videoEl.srcObject = stream;
+
+      handsPipe = new Hands({ locateFile: f=>`https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}` });
+      handsPipe.setOptions({ maxNumHands:2, modelComplexity:1, minDetectionConfidence:0.7, minTrackingConfidence:0.5 });
+      handsPipe.onResults(res=>{
+        const img = res.image;
+        const W = canvasEl.width = img.width;
+        const H = canvasEl.height = img.height;
+        ctx.save(); ctx.clearRect(0,0,W,H); ctx.drawImage(img,0,0,W,H);
+        let phraseToSay=null, lastLabel=null;
+        if (res.multiHandLandmarks && res.multiHandLandmarks.length){
+          for (let i=0;i<res.multiHandLandmarks.length;i++){
+            const lm=res.multiHandLandmarks[i];
+            const handed=(res.multiHandedness && res.multiHandedness[i] && res.multiHandedness[i].label) || "Unknown";
+            drawConnectors(ctx, lm, HAND_CONNECTIONS, {color:'#00FF88', lineWidth:3});
+            drawLandmarks(ctx, lm, {color:'#FFFFFF', lineWidth:1});
+            const label=classify(lm,handed);
+            smootherBuf.push(label); if (smootherBuf.length>SMOOTHER_K) smootherBuf.shift();
+            if (label){
+              const cnt=smootherBuf.filter(x=>x===label).length;
+              if (cnt>=SMOOTHER_REQUIRED){
+                const p=PHRASE_MAP[label], phrase=p?(p[langSel.value]||p.vi):null;
+                const now=performance.now()/1000;
+                if (phrase && (phrase!==lastPhrase || (now-lastTime)>COOLDOWN_SEC)){
+                  phraseToSay=phrase; lastPhrase=phrase; lastTime=now; lastLabel=label;
+                }
+              }
+            }
+          }
+        }
+        if (lastFaceLm) drawFace(ctx, lastFaceLm);
+        ctx.restore();
+        if (phraseToSay){
+          captionEl.textContent=phraseToSay;
+          if (toggleAudio.checked){ const u=new SpeechSynthesisUtterance(phraseToSay); u.lang=(langSel.value==='en'?'en-US':'vi-VN'); u.volume=currentVolume; speechSynthesis.cancel(); speechSynthesis.speak(u); }
+          logLine(`${lastLabel}: ${phraseToSay}`);
+        }
+      });
+
+      try{
+        facePipe = new FaceMesh({ locateFile: f=>`https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh/${f}` });
+        facePipe.setOptions({ maxNumFaces:1, refineLandmarks:false, minDetectionConfidence:0.5, minTrackingConfidence:0.5 });
+        facePipe.onResults(res=>{ lastFaceLm = (res.multiFaceLandmarks && res.multiFaceLandmarks[0]) || null; });
+      }catch(e){ console.warn("FaceMesh init failed, tiếp tục với chỉ bàn tay.", e); }
+
+      banner("Đang khởi động mô hình…");
+      camRunner = new Camera(videoEl, { onFrame: async()=>{
+        const frame={image:videoEl};
+        await handsPipe.send(frame);
+        if (facePipe) { try{ await facePipe.send(frame); }catch{} }
+      }, width:960, height:540 });
+      await camRunner.start();
+      banner("Sẵn sàng — giơ tay để thử 👋");
+      markStreak();
+    }catch(err){
+      console.error(err);
+      let msg="Không mở được camera.";
+      if (err && err.name){
+        if (err.name==="NotAllowedError" || err.name==="SecurityError") msg="Trình duyệt chặn quyền camera. Bấm 🔒 để Cho phép.";
+        else if (err.name==="NotFoundError" || err.name==="OverconstrainedError") msg="Không tìm thấy thiết bị camera.";
+        else if (err.name==="NotReadableError") msg="Camera đang bận bởi ứng dụng khác.";
+      }
+      banner(msg); logLine(msg);
+    }
+  }
+  function stopCamera(){
+    try{
+      if (camRunner && camRunner.stop) camRunner.stop();
+      if (stream){ for(const t of stream.getTracks()) t.stop(); stream=null; }
+      videoEl.srcObject=null;
+      banner("Đã tắt camera.");
+    }catch(e){ console.warn(e); }
+  }
+  document.getElementById('startCam').addEventListener('click', startCamera);
+  document.getElementById('stopCam').addEventListener('click', stopCamera);
+
+  // Overlay
+  const overlay=document.getElementById('overlay');
+  document.getElementById('guideBtn').onclick=()=>{ overlay.style.display='flex'; };
+  document.getElementById('ov-close').onclick=()=>{ overlay.style.display='none'; };
+
+  // Recording
+  let rec=null, recChunks=[];
+  document.getElementById('recStart').onclick=()=>{
+    try{
+      const s=canvasEl.captureStream(30);
+      rec=new MediaRecorder(s, {mimeType:'video/webm;codecs=vp9'});
+      rec.ondataavailable=e=>{ if(e.data&&e.data.size) recChunks.push(e.data); };
+      rec.onstop=()=>{
+        const blob=new Blob(recChunks,{type:'video/webm'});
+        const url=URL.createObjectURL(blob);
+        const a=document.createElement('a'); a.href=url; a.download='handspeak_practice.webm'; a.click(); URL.revokeObjectURL(url);
+        recChunks=[];
+      };
+      rec.start(); logLine('Recording started');
+    }catch(e){ logLine('Recording not supported: '+e); }
+  };
+  document.getElementById('recStop').onclick=()=>{ try{ if(rec && rec.state!=='inactive'){ rec.stop(); logLine('Recording saved'); } }catch(e){} };
+
+  // Streak
+  const streakEl=document.getElementById('streak');
+  function markStreak(){
+    const key='hs_streak'; const today=new Date(); const d=today.toISOString().slice(0,10);
+    let data=JSON.parse(localStorage.getItem(key)||'{"last":"","count":0}');
+    if (data.last!==d){ data.count=(data.last?data.count+1:1); data.last=d; localStorage.setItem(key, JSON.stringify(data)); }
+    streakEl.textContent=data.count;
+  }
+  (function initStreak(){ try{ const d=JSON.parse(localStorage.getItem('hs_streak')||'{"count":0}'); streakEl.textContent=d.count||0; }catch{} })();
+
+  // Welcome + apply i18n
+  window.addEventListener('DOMContentLoaded', ()=>{
+    applyI18N();
+    try{ const L=I18N[langSel.value]; const u=new SpeechSynthesisUtterance(L.speakWelcome); u.lang=(langSel.value==='en'?'en-US':'vi-VN'); speechSynthesis.cancel(); speechSynthesis.speak(u);}catch{}
+  });
+</script>
+</body>
+</html>
